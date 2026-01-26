@@ -1,6 +1,11 @@
-﻿local CONFIG_PATH = "enchant_extraction"
+﻿local CONFIG_PATH = "dubaua_enchant_extraction"
 local i18n = mwse.loadTranslations("dubaua.enchant_extraction")
-local config = mwse.loadConfig(CONFIG_PATH, {enabled = true, nextId = 1, renamePrompt = true})
+local config = mwse.loadConfig(CONFIG_PATH, {
+  enabled = true,
+  nextId = 1,
+  renamePrompt = true,
+  verboseHits = true,
+})
 local SPELL_ID = "dubaua_enchant_extraction"
 
 local function hasCorrectObjectType(objectType)
@@ -15,6 +20,11 @@ local function getItemName(object)
   local name = object.name
   if not name or name == "" then return object.id end
   return name
+end
+
+local function showHint(messageKey, playFail)
+  if config.verboseHits then tes3.messageBox(i18n(messageKey)) end
+  if playFail then tes3.playSound({sound = "spell failure mysticism"}) end
 end
 
 local function isEnchantmentCompatible(castType, objectType)
@@ -69,8 +79,7 @@ local function createReenchantedItemAndSwap(args)
   local newId = buildReenchantedId(selectedItem.id)
   local newObject = selectedItem:createCopy({id = newId})
   if not newObject then
-    tes3.messageBox(i18n("msg.failedCreate"))
-    tes3.playSound({sound = "spell failure mysticism"})
+    showHint("msg.failedCreate", true)
     return
   end
   newObject.enchantment = enchantment
@@ -92,8 +101,7 @@ local function createReenchantedItemAndSwap(args)
     cell = targetRef.cell,
   })
   if not newRef then
-    tes3.messageBox(i18n("msg.failedCreate"))
-    tes3.playSound({sound = "spell failure mysticism"})
+    showHint("msg.failedCreate", true)
     return
   end
 
@@ -111,16 +119,7 @@ local function createReenchantedItemAndSwap(args)
   tes3.playSound({reference = tes3.player, sound = "enchant success"})
 
   tes3.mobilePlayer:exerciseSkill(tes3.skill.enchant, 25)
-  tes3.messageBox(i18n("msg.success"))
-end
-
--- TODO later asquire spell via quest
-local function ensurePlayerSpell()
-  local spell = tes3.getObject(SPELL_ID)
-  if not spell then return end
-  local spells = tes3.player.object.spells
-  for _, s in pairs(spells) do if s.id == SPELL_ID then return end end
-  tes3.addSpell({reference = tes3.player, spell = spell})
+  showHint("msg.success")
 end
 
 local function showRenameMenu(defaultName, onConfirm)
@@ -179,22 +178,19 @@ local function onSpellCast(e)
   -- check if cast on target
   local target = tes3.getPlayerTarget()
   if not (target and target.object) then
-    tes3.messageBox(i18n("msg.noTarget"))
-    tes3.playSound({sound = "spell failure mysticism"})
+    showHint("msg.noTarget", true)
     return
   end
 
   -- check if correct object type
   local object = target.object
   if not hasCorrectObjectType(object.objectType) then
-    tes3.messageBox(i18n("msg.invalidTarget"))
-    tes3.playSound({sound = "spell failure mysticism"})
+    showHint("msg.invalidTarget", true)
     return
   end
   -- check if target have enchantment
   if not object.enchantment then
-    tes3.messageBox(i18n("msg.noEnchantment"))
-    tes3.playSound({sound = "spell failure mysticism"})
+    showHint("msg.noEnchantment", true)
     return
   end
 
@@ -266,6 +262,11 @@ local function registerModConfig()
     label = i18n("mcm.renamePrompt.label"),
     description = i18n("mcm.renamePrompt.desc"),
     variable = mwse.mcm.createTableVariable({id = "renamePrompt", table = config}),
+  })
+  settingsPage:createYesNoButton({
+    label = i18n("mcm.verboseHits.label"),
+    description = i18n("mcm.verboseHits.desc"),
+    variable = mwse.mcm.createTableVariable({id = "verboseHits", table = config}),
   })
 
   EasyMCM.register(template)

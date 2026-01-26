@@ -19,4 +19,6 @@
   ["mcm.enabled.desc"] = "Enable or disable the mod.",
   ["mcm.renamePrompt.label"] = "Rename Prompt",
   ["mcm.renamePrompt.desc"] = "Ask for a new name after selecting the item.",
+  ["mcm.verboseHits.label"] = "Verbose Hits",
+  ["mcm.verboseHits.desc"] = "Show hint messages during enchantment extraction.",
 }

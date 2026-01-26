@@ -19,4 +19,6 @@
   ["mcm.enabled.desc"] = "Включить или отключить мод.",
   ["mcm.renamePrompt.label"] = "Запрос имени",
   ["mcm.renamePrompt.desc"] = "Запрашивать новое имя после выбора предмета.",
+  ["mcm.verboseHits.label"] = "Подробные подсказки",
+  ["mcm.verboseHits.desc"] = "Показывать подсказки при переносе зачарования.",
 }

@@ -248,10 +248,8 @@ local function registerModConfig()
   local template = EasyMCM.createTemplate(i18n("mod.name"))
   template:saveOnClose(CONFIG_PATH, config)
 
-  local settingsPage = template:createSidebarPage({
-    label = i18n("mcm.settings.label"),
-    description = i18n("mcm.settings.desc"),
-  })
+  local settingsPage = template:createSidebarPage({label = i18n("mcm.settings.label")})
+  settingsPage.sidebar:createInfo({text = i18n("mcm.info")})
 
   settingsPage:createYesNoButton({
     label = i18n("mcm.enabled.label"),

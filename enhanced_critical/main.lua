@@ -1,4 +1,4 @@
-local MOD_NAME = "Dubaua Critical"
+local i18n = mwse.loadTranslations("dubaua.enhanced_critical")
 local CONFIG_KEY = "dubaua_critical_config"
 
 -- Tier-based critical hit system inspired by Oblivion.
@@ -98,7 +98,7 @@ local CritMultiplierByWeaponTypeAndTier = {
   },
 }
 
-local defaultConfig = {playerCanCrit = true, enemyCanCrit = true, useRussianTranslate = true}
+local defaultConfig = {playerCanCrit = true, enemyCanCrit = true}
 
 local config = mwse.loadConfig(CONFIG_KEY) or defaultConfig
 
@@ -183,6 +183,8 @@ local function getCritStatsForCreature(mobile)
   return critChance, damageMult
 end
 
+local function mathRound(x) return math.floor(x * 10 + 0.5) / 10 end
+
 local function addCritTooltip(e)
   if e.object.objectType ~= tes3.objectType.weapon then return end
 
@@ -194,18 +196,12 @@ local function addCritTooltip(e)
   local critChance, damageMult = getCritStatsForWeapon(weapon, mobile)
   if critChance <= 0 then return end
 
-  -- English format uses %% to print a percent sign in string.format.
-  local formatText = "%.1f%% chance to deal %.0f%% critical damage"
-  if config.useRussianTranslate then
-    -- Windows-1251 escaped Russian string to avoid encoding issues in Lua files.
-    formatText =
-        "\37\46\49\102\37\37\32\248\224\237\241\32\237\224\237\229\241\242\232\32\37\46\48\102\37\37\32\243\240\238\237\224"
-  end
+  local chanceStr = string.format("%.0f%%", mathRound(critChance * 100))
+  local damageStr = string.format("%.0f%%", damageMult * 100)
+  local formatText = chanceStr .. " " .. i18n("tooltip.crit.chance") .. " " .. damageStr .. " " ..
+                         i18n("tooltip.crit.damage")
 
-  local label = e.tooltip:createLabel{
-    id = "Crit_Tooltip_Label",
-    text = string.format(formatText, critChance * 100, damageMult * 100),
-  }
+  local label = e.tooltip:createLabel{id = "Crit_Tooltip_Label", text = formatText}
   label.wrapText = false
 end
 
@@ -275,62 +271,22 @@ local function onDamage(e)
 end
 
 local function registerModConfig()
-  local template = mwse.mcm.createTemplate(MOD_NAME)
+  local template = mwse.mcm.createTemplate(i18n("mod.name"))
   template:saveOnClose(CONFIG_KEY, config)
   template:register()
 
-  local page = template:createSideBarPage{label = "Settings"}
+  local page = template:createSideBarPage{label = i18n("mcm.settings.label")}
 
-  page.sidebar:createInfo{
-    text = "This mod adds tier-based critical hits inspired by Oblivion.\n\n" ..
-        "For the player and NPCs, critical hits depend on weapon skill, Luck, and weapon type. " ..
-        "The game’s original (vanilla) critical hits are not disabled by this mod and remain fully active.\n\n" ..
-        "Weapon skills are divided into four tiers.\n" ..
-        "At novice level (skill 1-24), critical hits are completely disabled. There are no crits at all.\n" ..
-        "At apprentice level (skill 25-49), critical chance ranges from 5% to 12%.\n" ..
-        "At journeyman level (skill 50-74), critical chance ranges from 10% to 21%.\n" ..
-        "At expert level (skill 75+), critical chance ranges from 15% to 30%.\n\n" ..
-        "Luck affects critical chance linearly inside each tier. Luck is clamped between 40 and 100. " ..
-        "Within this range, Luck linearly interpolates between the minimum and maximum critical chance " ..
-        "of the current tier. Luck below 40 does not reduce critical chance further, and Luck above 100 " ..
-        "does not increase it. Creatures do not use skill tiers; their rules are described separately below.\n\n" ..
-        "Critical damage depends on weapon type and skill tier. Fast and precise weapons such as short blades, " ..
-        "bows, and thrown weapons scale to higher critical multipliers, while heavier weapons scale more " ..
-        "conservatively. Critical chance and critical damage are calculated independently. Arrows and bolts " ..
-        "do not apply their own critical multipliers; all critical logic is resolved at the weapon level. " ..
-        "Critical damage is also affected by the internal weapon speed value. For example, a glass dagger has a " ..
-        "higher effective multiplier than a heavier daedric tanto, even though both are short blades.\n\n" ..
-        "When a hit is detected as potentially affected by a vanilla critical multiplier, the mod attempts to " ..
-        "predict this and applies a correction to prevent excessive stacking. If both a vanilla critical hit " ..
-        "and a my critical hit occur on the same attack, the final damage is chosen as the higher value " ..
-        "between the original game damage and the modded critical result.\n\n" ..
-        "Creatures use a separate system, since they do not rely on weapon skills. Their critical chance scales " ..
-        "linearly with level, from 5-10% at level 1 to 15-30% at level 20. Luck is applied afterward using the " ..
-        "same linear interpolation model. Creature critical damage increases every 5 levels, scaling from 150% " ..
-        "up to a maximum of 400% total damage.\n\n" ..
-        "The mod displays critical chance and critical damage multiplier directly in the weapon tooltip. The " ..
-        "tooltip is only shown if the relevant weapon skill is 25 or higher.\n\n" ..
-        "I intentionally did not expose fine-grained balance settings in the UI. The mod is designed to be " ..
-        "playable out of the box with fixed, author-defined balance. If you want to change anything, open " ..
-        "main.lua and edit the values directly. All important sections are commented.\n\n" ..
-        "This mod is inspired by Reizeron's Lucky Strike, and introduces " ..
-        "proper scaling based on the actor's own weapon skill or creature level.\n\n" ..
-        "For questions or feedback:\n" .. "dubaua@gmail.com",
-  }
+  page.sidebar:createInfo{text = i18n("mcm.info")}
 
   page:createOnOffButton{
-    label = "Enable Player Crits",
+    label = i18n("mcm.playerCanCrit.label"),
     variable = mwse.mcm.createTableVariable {id = "playerCanCrit", table = config},
   }
 
   page:createOnOffButton{
-    label = "Enable Enemy Crits",
+    label = i18n("mcm.enemyCanCrit.label"),
     variable = mwse.mcm.createTableVariable {id = "enemyCanCrit", table = config},
-  }
-
-  page:createOnOffButton{
-    label = "Use Russian Translate",
-    variable = mwse.mcm.createTableVariable {id = "useRussianTranslate", table = config},
   }
 end
 

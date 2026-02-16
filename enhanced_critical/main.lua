@@ -265,6 +265,15 @@ local function getWeaponObject(e, attacker)
              (attacker.readiedWeapon and attacker.readiedWeapon.object)
 end
 
+local function isHandToHandAttack(e, mobile, weaponObject)
+  local hasFatigueDamage = e.damageFatigue ~= nil
+  local hasNoWeapon = weaponObject == nil
+  local actorType = mobile.actorType
+  local isNpcOrPlayer = actorType == tes3.actorType.npc or actorType == tes3.actorType.player
+
+  return hasFatigueDamage and hasNoWeapon and isNpcOrPlayer
+end
+
 local function isProbablyVanillaCrit(e, attacker, weaponObject)
   if weaponObject == nil then return false, false end
 
@@ -299,11 +308,13 @@ local function onDamage(e)
   local target = e.reference
   local mobile = e.attacker
   local weaponObject = getWeaponObject(e, mobile)
+  local isHandToHand = isHandToHandAttack(e, mobile, weaponObject)
+  local damageField = isHandToHand and "damageFatigue" or "damage"
 
   local critChance, damageMult = getActorCritStats(mobile, weaponObject)
   local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
-  e.damage = getDamageAfterCritRoll(e.damage, critChance, damageMult, maybeVanillaCrit, isRanged,
-                                    target)
+  e[damageField] = getDamageAfterCritRoll(e[damageField], critChance, damageMult, maybeVanillaCrit,
+                                          isRanged, target)
 end
 
 local function registerModConfig()
@@ -345,5 +356,6 @@ if isTest then
 end
 
 event.register("damage", onDamage)
+event.register("damageHandToHand", onDamage)
 event.register("uiObjectTooltip", addCritTooltip, {priority = 0})
 event.register("modConfigReady", registerModConfig)

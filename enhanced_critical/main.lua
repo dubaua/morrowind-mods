@@ -277,6 +277,22 @@ local function isProbablyVanillaCrit(e, attacker, weaponObject)
   return e.damage > maxWeaponDamage * (isRanged and 1.5 or 1), isRanged
 end
 
+local function getDamageAfterCritRoll(originalDamage, critChance, damageMult, maybeVanillaCrit,
+                                      isRanged, target)
+  if math.random() >= critChance then return originalDamage end
+
+  local vanillaCorrection = 1
+  if maybeVanillaCrit then
+    vanillaCorrection = isRanged and 2.5 or 4
+  else
+    tes3.playSound({reference = target, sound = "critical damage"})
+  end
+
+  local critDamage = originalDamage * damageMult / vanillaCorrection
+
+  return math.max(originalDamage, critDamage)
+end
+
 local function onDamage(e)
   if not canActorCrit(e) then return end
 
@@ -286,22 +302,8 @@ local function onDamage(e)
 
   local critChance, damageMult = getActorCritStats(mobile, weaponObject)
   local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
-
-  local originalDamage = e.damage
-
-  if math.random() < critChance then
-    local vanillaCorrection = 1
-
-    if maybeVanillaCrit then
-      vanillaCorrection = isRanged and 2.5 or 4
-    else
-      tes3.playSound({reference = target, sound = "critical damage"})
-    end
-
-    local critDamage = originalDamage * damageMult / vanillaCorrection
-
-    e.damage = math.max(originalDamage, critDamage)
-  end
+  e.damage = getDamageAfterCritRoll(e.damage, critChance, damageMult, maybeVanillaCrit, isRanged,
+                                    target)
 end
 
 local function registerModConfig()

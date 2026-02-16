@@ -131,7 +131,18 @@ local function getCritChanceFromLuck(luckValue, critChanceMin, critChanceMax)
   return critChanceMin + (critChanceMax - critChanceMin) * luckDelta
 end
 
+local function getActorCritStats(mobile, weapon)
+  if mobile.actorType == tes3.actorType.creature then return getCritStatsForCreature(mobile) end
+
+  if weapon ~= nil then return getCritStatsForWeapon(weapon, mobile) end
+
+  return getCritStatsForHandToHand(mobile)
+end
+
 local function getCritStatsForWeapon(weapon, mobile)
+  if mobile == nil then return 0, 1.0 end
+  if weapon == nil then return 0, 1.0 end
+
   local skillId = weapon.skillId
   -- Skills are 1-based in MWSE mobile.skills; skillId is 0-based.
   local skillValueBase = mobile.skills[skillId + 1].base
@@ -184,6 +195,8 @@ local function getCritStatsForCreature(mobile)
   return critChance, damageMult
 end
 
+local function getCritStatsForHandToHand(mobile) return 0, 1.0 end
+
 local function mathRound(x) return math.floor(x * 10 + 0.5) / 10 end
 
 local function addCritTooltip(e)
@@ -218,47 +231,34 @@ local function canActorCrit(e)
   return false
 end
 
+local function getWeaponObject(e, attacker)
+  if attacker.actorType == tes3.actorType.creature then return nil end
+
+  return e.projectile and e.projectile.firingWeapon or
+             (attacker.readiedWeapon and attacker.readiedWeapon.object)
+end
+
+local function isProbablyVanillaCrit(e, attacker, weaponObject)
+  if weaponObject == nil then return false, false end
+
+  local isProjectileAttack = e.projectile ~= nil
+  local isThrown = weaponObject.type == tes3.weaponType.marksmanThrown
+  local isRanged = isProjectileAttack or isThrown
+  local maxWeaponDamage = math.max(weaponObject.slashMax or 0, weaponObject.chopMax or 0,
+                                   weaponObject.thrustMax or 0)
+
+  return e.damage > maxWeaponDamage * (isRanged and 1.5 or 1), isRanged
+end
+
 local function onDamage(e)
   if not canActorCrit(e) then return end
 
   local target = e.reference
   local mobile = e.attacker
+  local weaponObject = getWeaponObject(e, mobile)
 
-  local actorType = mobile.actorType
-  local isPlayer = actorType == tes3.actorType.player
-  local isNpc = actorType == tes3.actorType.npc
-  local isCreature = actorType == tes3.actorType.creature
-
-  local critChance
-  local damageMult
-
-  local maybeVanillaCrit = false
-  local isRanged = false
-  local maxWeaponDamage = 0
-
-  -- Creatures use a separate crit curve; NPCs/players use weapon/skill-based stats.
-  if isCreature then
-    critChance, damageMult = getCritStatsForCreature(mobile)
-  else
-    if not (isPlayer or isNpc) then
-      return
-    end
-
-    local weaponObject = e.projectile and e.projectile.firingWeapon or
-                             (mobile.readiedWeapon and mobile.readiedWeapon.object)
-    if weaponObject == nil then return end
-
-    local isProjectileAttack = e.projectile ~= nil
-    local isThrown = weaponObject.type == tes3.weaponType.marksmanThrown
-    isRanged = isProjectileAttack or isThrown
-
-    maxWeaponDamage = math.max(weaponObject.slashMax or 0, weaponObject.chopMax or 0,
-                               weaponObject.thrustMax or 0)
-
-    maybeVanillaCrit = e.damage > maxWeaponDamage * (isRanged and 1.5 or 1)
-
-    critChance, damageMult = getCritStatsForWeapon(weaponObject, mobile)
-  end
+  local critChance, damageMult = getActorCritStats(mobile, weaponObject)
+  local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
 
   local originalDamage = e.damage
 

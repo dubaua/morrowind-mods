@@ -26,6 +26,12 @@ local CritChanceByTier = {
 local LuckMinForCrit = 40
 local LuckMaxForCrit = 100
 
+local HandToHandCritMultiplierByTier = {
+  [SkillTiers.apprentice] = 2.0,
+  [SkillTiers.journeyman] = 3.0,
+  [SkillTiers.expert] = 4.0,
+}
+
 local CritMultiplierByWeaponTypeAndTier = {
   [tes3.weaponType.shortBladeOneHand] = {
     [SkillTiers.apprentice] = 2.0,
@@ -195,7 +201,28 @@ local function getCritStatsForCreature(mobile)
   return critChance, damageMult
 end
 
-local function getCritStatsForHandToHand(mobile) return 0, 1.0 end
+local function getCritStatsForHandToHand(mobile)
+  if mobile == nil then return 0, 1.0 end
+
+  local actorType = mobile.actorType
+  if actorType ~= tes3.actorType.player and actorType ~= tes3.actorType.npc then return 0, 1.0 end
+
+  local handToHandSkill = mobile.skills and mobile.skills[tes3.skill.handToHand + 1]
+  if handToHandSkill == nil then return 0, 1.0 end
+
+  local skillValueBase = handToHandSkill.base
+  if skillValueBase < 25 then return 0, 1.0 end
+
+  local tier = getSkillTier(skillValueBase)
+  local chanceRange = CritChanceByTier[tier]
+  if chanceRange == nil then return 0, 1.0 end
+
+  local luckValue = mobile.attributes[tes3.attribute.luck + 1].current
+  local critChance = getCritChanceFromLuck(luckValue, chanceRange.min, chanceRange.max)
+  local damageMult = HandToHandCritMultiplierByTier[tier] or 1.0
+
+  return critChance, damageMult
+end
 
 local function mathRound(x) return math.floor(x * 10 + 0.5) / 10 end
 

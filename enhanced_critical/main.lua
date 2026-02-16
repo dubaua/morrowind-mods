@@ -19,7 +19,7 @@ end
 
 local CritChanceByTier = {
   [SkillTiers.apprentice] = {min = 0.05, max = 0.12},
-  [SkillTiers.journeyman] = {min = 0.010, max = 0.21},
+  [SkillTiers.journeyman] = {min = 0.10, max = 0.21},
   [SkillTiers.expert] = {min = 0.15, max = 0.30},
 }
 

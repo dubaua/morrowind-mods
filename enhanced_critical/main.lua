@@ -137,6 +137,10 @@ local function getCritChanceFromLuck(luckValue, critChanceMin, critChanceMax)
   return critChanceMin + (critChanceMax - critChanceMin) * luckDelta
 end
 
+local function isNonCreature(actorType)
+  return actorType == tes3.actorType.player or actorType == tes3.actorType.npc
+end
+
 local function getActorCritStats(mobile, weapon)
   if mobile.actorType == tes3.actorType.creature then return getCritStatsForCreature(mobile) end
 
@@ -205,7 +209,7 @@ local function getCritStatsForHandToHand(mobile)
   if mobile == nil then return 0, 1.0 end
 
   local actorType = mobile.actorType
-  if actorType ~= tes3.actorType.player and actorType ~= tes3.actorType.npc then return 0, 1.0 end
+  if not isNonCreature(actorType) then return 0, 1.0 end
 
   local handToHandSkill = mobile.skills and mobile.skills[tes3.skill.handToHand + 1]
   if handToHandSkill == nil then return 0, 1.0 end
@@ -268,10 +272,8 @@ end
 local function isHandToHandAttack(e, mobile, weaponObject)
   local hasFatigueDamage = e.damageFatigue ~= nil
   local hasNoWeapon = weaponObject == nil
-  local actorType = mobile.actorType
-  local isNpcOrPlayer = actorType == tes3.actorType.npc or actorType == tes3.actorType.player
 
-  return hasFatigueDamage and hasNoWeapon and isNpcOrPlayer
+  return hasFatigueDamage and hasNoWeapon and isNonCreature(mobile.actorType)
 end
 
 local function isProbablyVanillaCrit(e, attacker, weaponObject)

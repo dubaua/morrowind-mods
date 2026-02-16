@@ -206,9 +206,20 @@ local function addCritTooltip(e)
   label.wrapText = false
 end
 
+local function canActorCrit(e)
+  if e.source ~= "attack" then return false end
+  if e.attacker == nil then return false end
+
+  local actorType = e.attacker.actorType
+  if actorType == tes3.actorType.player then return config.playerCanCrit end
+  if actorType == tes3.actorType.npc then return config.enemyCanCrit end
+  if actorType == tes3.actorType.creature then return config.enemyCanCrit end
+
+  return false
+end
+
 local function onDamage(e)
-  if e.source ~= "attack" then return end
-  if e.attacker == nil then return end
+  if not canActorCrit(e) then return end
 
   local target = e.reference
   local mobile = e.attacker
@@ -227,14 +238,9 @@ local function onDamage(e)
 
   -- Creatures use a separate crit curve; NPCs/players use weapon/skill-based stats.
   if isCreature then
-    if not config.enemyCanCrit then return end
     critChance, damageMult = getCritStatsForCreature(mobile)
   else
-    if isPlayer then
-      if not config.playerCanCrit then return end
-    elseif isNpc then
-      if not config.enemyCanCrit then return end
-    else
+    if not (isPlayer or isNpc) then
       return
     end
 

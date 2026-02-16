@@ -173,9 +173,9 @@ local function getCritStatsForWeapon(weapon, mobile)
     speedMult = mobile.readiedWeapon.object.speed
   end
 
-  local damageMult = critMult * speedMult
+  local damageMultiplier = critMult * speedMult
 
-  return critChance, damageMult
+  return critChance, damageMultiplier
 end
 
 -- Linearly interpolate min/max crit chance by creature level (low -> high), then apply luck scaling.
@@ -200,9 +200,9 @@ local function getCritStatsForCreature(mobile)
   local critChance = getCritChanceFromLuck(luckValue, critChanceMin, critChanceMax)
 
   -- Every 5 levels, crit damage increases by 50% (capped at 400%).
-  local damageMult = math.min(1 + 0.5 * (math.floor(level / 5) + 1), 4.0)
+  local damageMultiplier = math.min(1 + 0.5 * (math.floor(level / 5) + 1), 4.0)
 
-  return critChance, damageMult
+  return critChance, damageMultiplier
 end
 
 local function getCritStatsForHandToHand(mobile)
@@ -223,9 +223,9 @@ local function getCritStatsForHandToHand(mobile)
 
   local luckValue = mobile.attributes[tes3.attribute.luck + 1].current
   local critChance = getCritChanceFromLuck(luckValue, chanceRange.min, chanceRange.max)
-  local damageMult = HandToHandCritMultiplierByTier[tier] or 1.0
+  local damageMultiplier = HandToHandCritMultiplierByTier[tier] or 1.0
 
-  return critChance, damageMult
+  return critChance, damageMultiplier
 end
 
 local function mathRound(x) return math.floor(x * 10 + 0.5) / 10 end
@@ -238,11 +238,11 @@ local function addCritTooltip(e)
   if mobile == nil then return end
   if not config.playerCanCrit then return end
 
-  local critChance, damageMult = getCritStatsForWeapon(weapon, mobile)
+  local critChance, damageMultiplier = getCritStatsForWeapon(weapon, mobile)
   if critChance <= 0 then return end
 
   local chanceStr = string.format("%.0f%%", mathRound(critChance * 100))
-  local damageStr = string.format("%.0f%%", damageMult * 100)
+  local damageStr = string.format("%.0f%%", damageMultiplier * 100)
   local formatText = chanceStr .. " " .. i18n("tooltip.crit.chance") .. " " .. damageStr .. " " ..
                          i18n("tooltip.crit.damage")
 
@@ -288,8 +288,8 @@ local function isProbablyVanillaCrit(e, attacker, weaponObject)
   return e.damage > maxWeaponDamage * (isRanged and 1.5 or 1), isRanged
 end
 
-local function getDamageAfterCritRoll(originalDamage, critChance, damageMult, maybeVanillaCrit,
-                                      isRanged, target)
+local function getCriticalDamage(originalDamage, critChance, damageMultiplier, maybeVanillaCrit,
+                                 isRanged, target)
   if math.random() >= critChance then return originalDamage end
 
   local vanillaCorrection = 1
@@ -299,7 +299,7 @@ local function getDamageAfterCritRoll(originalDamage, critChance, damageMult, ma
     tes3.playSound({reference = target, sound = "critical damage"})
   end
 
-  local critDamage = originalDamage * damageMult / vanillaCorrection
+  local critDamage = originalDamage * damageMultiplier / vanillaCorrection
 
   return math.max(originalDamage, critDamage)
 end
@@ -313,10 +313,10 @@ local function onDamage(e)
   local isHandToHand = isHandToHandAttack(e, mobile, weaponObject)
   local damageField = isHandToHand and "damageFatigue" or "damage"
 
-  local critChance, damageMult = getActorCritStats(mobile, weaponObject)
+  local critChance, damageMultiplier = getActorCritStats(mobile, weaponObject)
   local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
-  e[damageField] = getDamageAfterCritRoll(e[damageField], critChance, damageMult, maybeVanillaCrit,
-                                          isRanged, target)
+  e[damageField] = getCriticalDamage(e[damageField], critChance, damageMultiplier, maybeVanillaCrit,
+                                     isRanged, target)
 end
 
 local function registerModConfig()

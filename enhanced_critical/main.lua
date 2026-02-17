@@ -250,6 +250,27 @@ local function addCritTooltip(e)
   label.wrapText = false
 end
 
+local function addHandToHandCritTooltip(e)
+  if e.object == nil then return end
+  if e.object.objectType ~= tes3.objectType.skill then return end
+  if e.object.skill ~= tes3.skill.handToHand then return end
+
+  local mobile = tes3.mobilePlayer
+  if mobile == nil then return end
+  if not config.playerCanCrit then return end
+
+  local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
+  if critChance <= 0 then return end
+
+  local chanceStr = string.format("%.0f%%", mathRound(critChance * 100))
+  local damageStr = string.format("%.0f%%", damageMultiplier * 100)
+  local formatText = chanceStr .. " " .. i18n("tooltip.crit.chance") .. " " .. damageStr .. " " ..
+                         i18n("tooltip.crit.damage")
+
+  local label = e.tooltip:createLabel{id = "HandToHand_Crit_Tooltip_Label", text = formatText}
+  label.wrapText = false
+end
+
 local function canActorCrit(e)
   if e.source ~= "attack" then return false end
   if e.attacker == nil then return false end
@@ -360,4 +381,5 @@ end
 event.register("damage", onDamage)
 event.register("damageHandToHand", onDamage)
 event.register("uiObjectTooltip", addCritTooltip, {priority = 0})
+event.register("uiObjectTooltip", addHandToHandCritTooltip, {priority = 0})
 event.register("modConfigReady", registerModConfig)

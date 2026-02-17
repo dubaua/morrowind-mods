@@ -9,6 +9,7 @@ local CONFIG_KEY = "dubaua_critical_config"
 -- Critical chance = frequency, critical multiplier = impact.
 -- Arrows and bolts do not apply additional critical multipliers.
 local SkillTiers = {apprentice = "apprentice", journeyman = "journeyman", expert = "expert"}
+local isTest = rawget(_G, "__TEST") == true
 
 local function getSkillTier(skillValue)
   if skillValue < 50 then return SkillTiers.apprentice end
@@ -287,6 +288,24 @@ local function registerModConfig()
   page:createOnOffButton{
     label = i18n("mcm.enemyCanCrit.label"),
     variable = mwse.mcm.createTableVariable {id = "enemyCanCrit", table = config},
+  }
+end
+
+if isTest then
+  _G.__dubaua_critical_exports = {
+    getSkillTier = getSkillTier,
+    SkillTiers = SkillTiers,
+    CritChanceByTier = CritChanceByTier,
+    LuckMinForCrit = LuckMinForCrit,
+    LuckMaxForCrit = LuckMaxForCrit,
+    CritMultiplierByWeaponTypeAndTier = CritMultiplierByWeaponTypeAndTier,
+    config = config,
+    getCritChanceFromLuck = getCritChanceFromLuck,
+    getCritStatsForWeapon = getCritStatsForWeapon,
+    getCritStatsForCreature = getCritStatsForCreature,
+    mathRound = mathRound,
+    addCritTooltip = addCritTooltip,
+    onDamage = onDamage,
   }
 end
 

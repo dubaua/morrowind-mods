@@ -86,7 +86,9 @@ local function makeWeapon(params)
 end
 
 function TestEnhancedCritical:testGetSkillTier()
-  luaunit.assertEquals(mod.getSkillTier(0), mod.SkillTiers.apprentice)
+  luaunit.assertEquals(mod.getSkillTier(0), mod.SkillTiers.novice)
+  luaunit.assertEquals(mod.getSkillTier(24), mod.SkillTiers.novice)
+  luaunit.assertEquals(mod.getSkillTier(25), mod.SkillTiers.apprentice)
   luaunit.assertEquals(mod.getSkillTier(49), mod.SkillTiers.apprentice)
   luaunit.assertEquals(mod.getSkillTier(50), mod.SkillTiers.journeyman)
   luaunit.assertEquals(mod.getSkillTier(74), mod.SkillTiers.journeyman)

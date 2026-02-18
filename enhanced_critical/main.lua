@@ -8,10 +8,16 @@ local CONFIG_KEY = "dubaua_critical_config"
 -- Weapon type and tier define the critical damage multiplier.
 -- Critical chance = frequency, critical multiplier = impact.
 -- Arrows and bolts do not apply additional critical multipliers.
-local SkillTiers = {apprentice = "apprentice", journeyman = "journeyman", expert = "expert"}
+local SkillTiers = {
+  novice = "novice",
+  apprentice = "apprentice",
+  journeyman = "journeyman",
+  expert = "expert"
+}
 local isTest = rawget(_G, "__TEST") == true
 
 local function getSkillTier(skillValue)
+  if skillValue < 25 then return SkillTiers.novice end
   if skillValue < 50 then return SkillTiers.apprentice end
   if skillValue < 75 then return SkillTiers.journeyman end
   return SkillTiers.expert
@@ -181,7 +187,6 @@ getCritStatsForWeapon = function(weapon, mobile)
   local skillId = weapon.skillId
   -- Skills are 1-based in MWSE mobile.skills; skillId is 0-based.
   local skillValueBase = mobile.skills[skillId + 1].base
-  if skillValueBase < 25 then return 0, 1.0 end
 
   local tier = getSkillTier(skillValueBase)
   local chanceRange = CritChanceByTier[tier]
@@ -241,7 +246,6 @@ getCritStatsForHandToHand = function(mobile)
   if handToHandSkill == nil then return 0, 1.0 end
 
   local skillValueBase = handToHandSkill.base
-  if skillValueBase < 25 then return 0, 1.0 end
 
   local tier = getSkillTier(skillValueBase)
   local chanceRange = CritChanceByTier[tier]

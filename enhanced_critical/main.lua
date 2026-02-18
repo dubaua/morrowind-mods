@@ -368,12 +368,12 @@ local function onDamageFatigue(e)
   local mobile = e.attacker
   if not isNonCreature(mobile.actorType) then return end
 
-  local originalDamage = e.damageFatigue
+  local originalDamage = e.fatigueDamage
 
   local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
   debugLog("onDamageFatigue attacker='%s' target='%s' critChance=%.4f damageMultiplier=%.4f",
            getMobileName(mobile), getReferenceName(target), critChance, damageMultiplier)
-  e.damageFatigue = getCriticalDamage(originalDamage, critChance, damageMultiplier, false, false,
+  e.fatigueDamage = getCriticalDamage(originalDamage, critChance, damageMultiplier, false, false,
                                       target)
 end
 

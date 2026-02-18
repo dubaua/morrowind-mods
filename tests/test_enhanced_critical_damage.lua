@@ -556,13 +556,13 @@ function TestEnhancedCriticalDamage:testOnDamage_HandToHand_UsesDamageFatigue()
     source = "attack",
     attacker = mobile,
     reference = {},
-    damageFatigue = 10,
+    fatigueDamage = 10,
     projectile = nil,
   }
 
   runOnDamageFatigue(e, 0)
 
-  luaunit.assertEquals(e.damageFatigue, 40)
+  luaunit.assertEquals(e.fatigueDamage, 40)
   luaunit.assertNil(e.damage)
 end
 
@@ -581,13 +581,13 @@ function TestEnhancedCriticalDamage:testOnDamage_HandToHand_NoCritRoll_DamageUnc
     source = "attack",
     attacker = mobile,
     reference = {},
-    damageFatigue = 10,
+    fatigueDamage = 10,
     projectile = nil,
   }
 
   runOnDamageFatigue(e, 1)
 
-  luaunit.assertEquals(e.damageFatigue, 10)
+  luaunit.assertEquals(e.fatigueDamage, 10)
   luaunit.assertNil(e.damage)
 end
 

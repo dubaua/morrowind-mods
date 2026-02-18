@@ -8,10 +8,16 @@ local CONFIG_KEY = "dubaua_critical_config"
 -- Weapon type and tier define the critical damage multiplier.
 -- Critical chance = frequency, critical multiplier = impact.
 -- Arrows and bolts do not apply additional critical multipliers.
-local SkillTiers = {apprentice = "apprentice", journeyman = "journeyman", expert = "expert"}
+local SkillTiers = {
+  novice = "novice",
+  apprentice = "apprentice",
+  journeyman = "journeyman",
+  expert = "expert"
+}
 local isTest = rawget(_G, "__TEST") == true
 
 local function getSkillTier(skillValue)
+  if skillValue < 25 then return SkillTiers.novice end
   if skillValue < 50 then return SkillTiers.apprentice end
   if skillValue < 75 then return SkillTiers.journeyman end
   return SkillTiers.expert
@@ -19,12 +25,18 @@ end
 
 local CritChanceByTier = {
   [SkillTiers.apprentice] = {min = 0.05, max = 0.12},
-  [SkillTiers.journeyman] = {min = 0.010, max = 0.21},
+  [SkillTiers.journeyman] = {min = 0.10, max = 0.21},
   [SkillTiers.expert] = {min = 0.15, max = 0.30},
 }
 
 local LuckMinForCrit = 40
 local LuckMaxForCrit = 100
+
+local HandToHandCritMultiplierByTier = {
+  [SkillTiers.apprentice] = 2.0,
+  [SkillTiers.journeyman] = 3.0,
+  [SkillTiers.expert] = 4.0,
+}
 
 local CritMultiplierByWeaponTypeAndTier = {
   [tes3.weaponType.shortBladeOneHand] = {
@@ -99,9 +111,29 @@ local CritMultiplierByWeaponTypeAndTier = {
   },
 }
 
-local defaultConfig = {playerCanCrit = true, enemyCanCrit = true}
+local defaultConfig = {playerCanCrit = true, enemyCanCrit = true, debugLogging = false}
 
 local config = mwse.loadConfig(CONFIG_KEY) or defaultConfig
+
+local function debugLog(fmt, ...)
+  if not config.debugLogging then return end
+  if not (mwse and mwse.log) then return end
+  mwse.log("[dubaua_critical] " .. fmt, ...)
+end
+
+local function getMobileName(mobile)
+  if mobile == nil then return "nil" end
+  return (mobile.reference and mobile.reference.object and mobile.reference.object.name) or
+             (mobile.object and mobile.object.name) or (mobile.object and mobile.object.id) or
+             "unknown"
+end
+
+local function getReferenceName(reference)
+  if reference == nil then return "nil" end
+  return
+      (reference.object and reference.object.name) or (reference.object and reference.object.id) or
+          "unknown"
+end
 
 local function getGoverningAttributeId(skillId)
   if skillId == nil then return nil end
@@ -131,11 +163,30 @@ local function getCritChanceFromLuck(luckValue, critChanceMin, critChanceMax)
   return critChanceMin + (critChanceMax - critChanceMin) * luckDelta
 end
 
-local function getCritStatsForWeapon(weapon, mobile)
+local function isNonCreature(actorType)
+  return actorType == tes3.actorType.player or actorType == tes3.actorType.npc
+end
+
+-- Forward declarations so getActorCritStats captures locals (not globals).
+local getCritStatsForWeapon
+local getCritStatsForCreature
+local getCritStatsForHandToHand
+
+local function getActorCritStats(mobile, weapon)
+  if mobile.actorType == tes3.actorType.creature then return getCritStatsForCreature(mobile) end
+
+  if weapon ~= nil then return getCritStatsForWeapon(weapon, mobile) end
+
+  return getCritStatsForHandToHand(mobile)
+end
+
+getCritStatsForWeapon = function(weapon, mobile)
+  if mobile == nil then return 0, 1.0 end
+  if weapon == nil then return 0, 1.0 end
+
   local skillId = weapon.skillId
   -- Skills are 1-based in MWSE mobile.skills; skillId is 0-based.
   local skillValueBase = mobile.skills[skillId + 1].base
-  if skillValueBase < 25 then return 0, 1.0 end
 
   local tier = getSkillTier(skillValueBase)
   local chanceRange = CritChanceByTier[tier]
@@ -152,13 +203,13 @@ local function getCritStatsForWeapon(weapon, mobile)
     speedMult = mobile.readiedWeapon.object.speed
   end
 
-  local damageMult = critMult * speedMult
+  local damageMultiplier = critMult * speedMult
 
-  return critChance, damageMult
+  return critChance, damageMultiplier
 end
 
 -- Linearly interpolate min/max crit chance by creature level (low -> high), then apply luck scaling.
-local function getCritStatsForCreature(mobile)
+getCritStatsForCreature = function(mobile)
   if mobile == nil then return 0, 1.0 end
 
   local luck = mobile.attributes and mobile.attributes[tes3.attribute.luck + 1]
@@ -179,9 +230,32 @@ local function getCritStatsForCreature(mobile)
   local critChance = getCritChanceFromLuck(luckValue, critChanceMin, critChanceMax)
 
   -- Every 5 levels, crit damage increases by 50% (capped at 400%).
-  local damageMult = math.min(1 + 0.5 * (math.floor(level / 5) + 1), 4.0)
+  local damageMultiplier = math.min(1 + 0.5 * (math.floor(level / 5) + 1), 4.0)
 
-  return critChance, damageMult
+  return critChance, damageMultiplier
+end
+
+getCritStatsForHandToHand = function(mobile)
+  if mobile == nil then return 0, 1.0 end
+
+  local actorType = mobile.actorType
+  if not isNonCreature(actorType) then return 0, 1.0 end
+  if tes3.skill == nil or tes3.skill.handToHand == nil then return 0, 1.0 end
+
+  local handToHandSkill = mobile.skills and mobile.skills[tes3.skill.handToHand + 1]
+  if handToHandSkill == nil then return 0, 1.0 end
+
+  local skillValueBase = handToHandSkill.base
+
+  local tier = getSkillTier(skillValueBase)
+  local chanceRange = CritChanceByTier[tier]
+  if chanceRange == nil then return 0, 1.0 end
+
+  local luckValue = mobile.attributes[tes3.attribute.luck + 1].current
+  local critChance = getCritChanceFromLuck(luckValue, chanceRange.min, chanceRange.max)
+  local damageMultiplier = HandToHandCritMultiplierByTier[tier] or 1.0
+
+  return critChance, damageMultiplier
 end
 
 local function mathRound(x) return math.floor(x * 10 + 0.5) / 10 end
@@ -194,11 +268,11 @@ local function addCritTooltip(e)
   if mobile == nil then return end
   if not config.playerCanCrit then return end
 
-  local critChance, damageMult = getCritStatsForWeapon(weapon, mobile)
+  local critChance, damageMultiplier = getCritStatsForWeapon(weapon, mobile)
   if critChance <= 0 then return end
 
   local chanceStr = string.format("%.0f%%", mathRound(critChance * 100))
-  local damageStr = string.format("%.0f%%", damageMult * 100)
+  local damageStr = string.format("%.0f%%", damageMultiplier * 100)
   local formatText = chanceStr .. " " .. i18n("tooltip.crit.chance") .. " " .. damageStr .. " " ..
                          i18n("tooltip.crit.damage")
 
@@ -206,69 +280,105 @@ local function addCritTooltip(e)
   label.wrapText = false
 end
 
+local function addHandToHandCritTooltip(e)
+  if e.skill ~= tes3.skill.handToHand then return end
+
+  local mobile = tes3.mobilePlayer
+  if mobile == nil then return end
+  if not config.playerCanCrit then return end
+
+  local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
+  if critChance <= 0 then return end
+
+  local chanceStr = string.format("%.0f%%", mathRound(critChance * 100))
+  local damageStr = string.format("%.0f%%", damageMultiplier * 100)
+  local formatText = chanceStr .. " " .. i18n("tooltip.crit.chance") .. " " .. damageStr .. " " ..
+                         i18n("tooltip.crit.damage")
+
+  local label = e.tooltip:createLabel{id = "HandToHand_Crit_Tooltip_Label", text = formatText}
+  label.wrapText = false
+end
+
+local function canActorCrit(e)
+  if e.source ~= "attack" then return false end
+  if e.attacker == nil then return false end
+
+  local actorType = e.attacker.actorType
+  if actorType == tes3.actorType.player then return config.playerCanCrit end
+  if actorType == tes3.actorType.npc then return config.enemyCanCrit end
+  if actorType == tes3.actorType.creature then return config.enemyCanCrit end
+
+  return false
+end
+
+local function getWeaponObject(e, attacker)
+  if attacker.actorType == tes3.actorType.creature then return nil end
+
+  return e.projectile and e.projectile.firingWeapon or
+             (attacker.readiedWeapon and attacker.readiedWeapon.object)
+end
+
+local function isProbablyVanillaCrit(e, attacker, weaponObject)
+  if weaponObject == nil then return false, false end
+
+  local isProjectileAttack = e.projectile ~= nil
+  local isThrown = weaponObject.type == tes3.weaponType.marksmanThrown
+  local isRanged = isProjectileAttack or isThrown
+  local maxWeaponDamage = math.max(weaponObject.slashMax or 0, weaponObject.chopMax or 0,
+                                   weaponObject.thrustMax or 0)
+
+  return e.damage > maxWeaponDamage * (isRanged and 1.5 or 1), isRanged
+end
+
+local function getCriticalDamage(originalDamage, critChance, damageMultiplier, maybeVanillaCrit,
+                                 isRanged, target)
+  if math.random() >= critChance then return originalDamage end
+
+  local vanillaCorrection = 1
+  if maybeVanillaCrit then
+    vanillaCorrection = isRanged and 2.5 or 4
+  else
+    tes3.playSound({reference = target, sound = "critical damage"})
+  end
+
+  local critDamage = originalDamage * damageMultiplier / vanillaCorrection
+  debugLog(
+      "crit proc vanillaCorrection=%.2f maybeVanillaCrit=%s critDamage=%.4f originalDamage=%.4f",
+      vanillaCorrection, tostring(maybeVanillaCrit), critDamage, originalDamage)
+
+  return math.max(originalDamage, critDamage)
+end
+
 local function onDamage(e)
-  if e.source ~= "attack" then return end
-  if e.attacker == nil then return end
+  if not canActorCrit(e) then return end
 
   local target = e.reference
   local mobile = e.attacker
-
-  local actorType = mobile.actorType
-  local isPlayer = actorType == tes3.actorType.player
-  local isNpc = actorType == tes3.actorType.npc
-  local isCreature = actorType == tes3.actorType.creature
-
-  local critChance
-  local damageMult
-
-  local maybeVanillaCrit = false
-  local isRanged = false
-  local maxWeaponDamage = 0
-
-  -- Creatures use a separate crit curve; NPCs/players use weapon/skill-based stats.
-  if isCreature then
-    if not config.enemyCanCrit then return end
-    critChance, damageMult = getCritStatsForCreature(mobile)
-  else
-    if isPlayer then
-      if not config.playerCanCrit then return end
-    elseif isNpc then
-      if not config.enemyCanCrit then return end
-    else
-      return
-    end
-
-    local weaponObject = e.projectile and e.projectile.firingWeapon or
-                             (mobile.readiedWeapon and mobile.readiedWeapon.object)
-    if weaponObject == nil then return end
-
-    local isProjectileAttack = e.projectile ~= nil
-    local isThrown = weaponObject.type == tes3.weaponType.marksmanThrown
-    isRanged = isProjectileAttack or isThrown
-
-    maxWeaponDamage = math.max(weaponObject.slashMax or 0, weaponObject.chopMax or 0,
-                               weaponObject.thrustMax or 0)
-
-    maybeVanillaCrit = e.damage > maxWeaponDamage * (isRanged and 1.5 or 1)
-
-    critChance, damageMult = getCritStatsForWeapon(weaponObject, mobile)
-  end
-
+  local weaponObject = getWeaponObject(e, mobile)
   local originalDamage = e.damage
 
-  if math.random() < critChance then
-    local vanillaCorrection = 1
+  local critChance, damageMultiplier = getActorCritStats(mobile, weaponObject)
+  debugLog("onDamage attacker='%s' target='%s' critChance=%.4f damageMultiplier=%.4f",
+           getMobileName(mobile), getReferenceName(target), critChance, damageMultiplier)
+  local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
+  e.damage = getCriticalDamage(originalDamage, critChance, damageMultiplier, maybeVanillaCrit,
+                               isRanged, target)
+end
 
-    if maybeVanillaCrit then
-      vanillaCorrection = isRanged and 2.5 or 4
-    else
-      tes3.playSound({reference = target, sound = "critical damage"})
-    end
+local function onDamageFatigue(e)
+  if not canActorCrit(e) then return end
 
-    local critDamage = originalDamage * damageMult / vanillaCorrection
+  local target = e.reference
+  local mobile = e.attacker
+  if not isNonCreature(mobile.actorType) then return end
 
-    e.damage = math.max(originalDamage, critDamage)
-  end
+  local originalDamage = e.fatigueDamage
+
+  local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
+  debugLog("onDamageFatigue attacker='%s' target='%s' critChance=%.4f damageMultiplier=%.4f",
+           getMobileName(mobile), getReferenceName(target), critChance, damageMultiplier)
+  e.fatigueDamage = getCriticalDamage(originalDamage, critChance, damageMultiplier, false, false,
+                                      target)
 end
 
 local function registerModConfig()
@@ -289,6 +399,11 @@ local function registerModConfig()
     label = i18n("mcm.enemyCanCrit.label"),
     variable = mwse.mcm.createTableVariable {id = "enemyCanCrit", table = config},
   }
+
+  page:createOnOffButton{
+    label = i18n("mcm.debugLogging.label"),
+    variable = mwse.mcm.createTableVariable {id = "debugLogging", table = config},
+  }
 end
 
 if isTest then
@@ -301,14 +416,18 @@ if isTest then
     CritMultiplierByWeaponTypeAndTier = CritMultiplierByWeaponTypeAndTier,
     config = config,
     getCritChanceFromLuck = getCritChanceFromLuck,
+    getActorCritStats = getActorCritStats,
     getCritStatsForWeapon = getCritStatsForWeapon,
     getCritStatsForCreature = getCritStatsForCreature,
+    getCritStatsForHandToHand = getCritStatsForHandToHand,
     mathRound = mathRound,
-    addCritTooltip = addCritTooltip,
     onDamage = onDamage,
+    onDamageFatigue = onDamageFatigue,
   }
 end
 
 event.register("damage", onDamage)
+event.register("damageHandToHand", onDamageFatigue)
 event.register("uiObjectTooltip", addCritTooltip, {priority = 0})
+event.register("uiSkillTooltip", addHandToHandCritTooltip, {priority = 0})
 event.register("modConfigReady", registerModConfig)

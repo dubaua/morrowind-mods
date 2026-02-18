@@ -43,4 +43,5 @@ return {
 
   ["mcm.playerCanCrit.label"] = "Разрешить криты игрока",
   ["mcm.enemyCanCrit.label"] = "Разрешить криты врагов",
+  ["mcm.debugLogging.label"] = "Включить логгирование",
 }

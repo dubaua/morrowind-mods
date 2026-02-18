@@ -105,9 +105,29 @@ local CritMultiplierByWeaponTypeAndTier = {
   },
 }
 
-local defaultConfig = {playerCanCrit = true, enemyCanCrit = true}
+local defaultConfig = {playerCanCrit = true, enemyCanCrit = true, debugLogging = false}
 
 local config = mwse.loadConfig(CONFIG_KEY) or defaultConfig
+
+local function debugLog(fmt, ...)
+  if not config.debugLogging then return end
+  if not (mwse and mwse.log) then return end
+  mwse.log("[dubaua_critical] " .. fmt, ...)
+end
+
+local function getMobileName(mobile)
+  if mobile == nil then return "nil" end
+  return (mobile.reference and mobile.reference.object and mobile.reference.object.name) or
+             (mobile.object and mobile.object.name) or (mobile.object and mobile.object.id) or
+             "unknown"
+end
+
+local function getReferenceName(reference)
+  if reference == nil then return "nil" end
+  return
+      (reference.object and reference.object.name) or (reference.object and reference.object.id) or
+          "unknown"
+end
 
 local function getGoverningAttributeId(skillId)
   if skillId == nil then return nil end
@@ -318,6 +338,9 @@ local function getCriticalDamage(originalDamage, critChance, damageMultiplier, m
   end
 
   local critDamage = originalDamage * damageMultiplier / vanillaCorrection
+  debugLog(
+      "crit proc vanillaCorrection=%.2f maybeVanillaCrit=%s critDamage=%.4f originalDamage=%.4f",
+      vanillaCorrection, tostring(maybeVanillaCrit), critDamage, originalDamage)
 
   return math.max(originalDamage, critDamage)
 end
@@ -331,6 +354,8 @@ local function onDamage(e)
   local originalDamage = e.damage
 
   local critChance, damageMultiplier = getActorCritStats(mobile, weaponObject)
+  debugLog("onDamage attacker='%s' target='%s' critChance=%.4f damageMultiplier=%.4f",
+           getMobileName(mobile), getReferenceName(target), critChance, damageMultiplier)
   local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
   e.damage = getCriticalDamage(originalDamage, critChance, damageMultiplier, maybeVanillaCrit,
                                isRanged, target)
@@ -346,6 +371,8 @@ local function onDamageFatigue(e)
   local originalDamage = e.damageFatigue
 
   local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
+  debugLog("onDamageFatigue attacker='%s' target='%s' critChance=%.4f damageMultiplier=%.4f",
+           getMobileName(mobile), getReferenceName(target), critChance, damageMultiplier)
   e.damageFatigue = getCriticalDamage(originalDamage, critChance, damageMultiplier, false, false,
                                       target)
 end
@@ -367,6 +394,11 @@ local function registerModConfig()
   page:createOnOffButton{
     label = i18n("mcm.enemyCanCrit.label"),
     variable = mwse.mcm.createTableVariable {id = "enemyCanCrit", table = config},
+  }
+
+  page:createOnOffButton{
+    label = i18n("mcm.debugLogging.label"),
+    variable = mwse.mcm.createTableVariable {id = "debugLogging", table = config},
   }
 end
 

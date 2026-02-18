@@ -42,4 +42,5 @@ return {
       "Questions and feedback:\n" .. "dubaua@gmail.com",
   ["mcm.playerCanCrit.label"] = "Enable Player Crits",
   ["mcm.enemyCanCrit.label"] = "Enable Enemy Crits",
+  ["mcm.debugLogging.label"] = "Enable Debug Logging",
 }

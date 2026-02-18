@@ -294,13 +294,6 @@ local function getWeaponObject(e, attacker)
              (attacker.readiedWeapon and attacker.readiedWeapon.object)
 end
 
-local function isHandToHandAttack(e, mobile, weaponObject)
-  local hasFatigueDamage = e.damageFatigue ~= nil
-  local hasNoWeapon = weaponObject == nil
-
-  return hasFatigueDamage and hasNoWeapon and isNonCreature(mobile.actorType)
-end
-
 local function isProbablyVanillaCrit(e, attacker, weaponObject)
   if weaponObject == nil then return false, false end
 
@@ -335,13 +328,26 @@ local function onDamage(e)
   local target = e.reference
   local mobile = e.attacker
   local weaponObject = getWeaponObject(e, mobile)
-  local isHandToHand = isHandToHandAttack(e, mobile, weaponObject)
-  local damageField = isHandToHand and "damageFatigue" or "damage"
+  local originalDamage = e.damage
 
   local critChance, damageMultiplier = getActorCritStats(mobile, weaponObject)
   local maybeVanillaCrit, isRanged = isProbablyVanillaCrit(e, mobile, weaponObject)
-  e[damageField] = getCriticalDamage(e[damageField], critChance, damageMultiplier, maybeVanillaCrit,
-                                     isRanged, target)
+  e.damage = getCriticalDamage(originalDamage, critChance, damageMultiplier, maybeVanillaCrit,
+                               isRanged, target)
+end
+
+local function onDamageFatigue(e)
+  if not canActorCrit(e) then return end
+
+  local target = e.reference
+  local mobile = e.attacker
+  if not isNonCreature(mobile.actorType) then return end
+
+  local originalDamage = e.damageFatigue
+
+  local critChance, damageMultiplier = getCritStatsForHandToHand(mobile)
+  e.damageFatigue = getCriticalDamage(originalDamage, critChance, damageMultiplier, false, false,
+                                      target)
 end
 
 local function registerModConfig()
@@ -380,11 +386,12 @@ if isTest then
     getCritStatsForHandToHand = getCritStatsForHandToHand,
     mathRound = mathRound,
     onDamage = onDamage,
+    onDamageFatigue = onDamageFatigue,
   }
 end
 
 event.register("damage", onDamage)
-event.register("damageHandToHand", onDamage)
+event.register("damageHandToHand", onDamageFatigue)
 event.register("uiObjectTooltip", addCritTooltip, {priority = 0})
 event.register("uiSkillTooltip", addHandToHandCritTooltip, {priority = 0})
 event.register("modConfigReady", registerModConfig)

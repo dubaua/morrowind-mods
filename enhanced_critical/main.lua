@@ -257,9 +257,7 @@ local function addCritTooltip(e)
 end
 
 local function addHandToHandCritTooltip(e)
-  if e.object == nil then return end
-  if e.object.objectType ~= tes3.objectType.skill then return end
-  if e.object.skill ~= tes3.skill.handToHand then return end
+  if e.skill ~= tes3.skill.handToHand then return end
 
   local mobile = tes3.mobilePlayer
   if mobile == nil then return end
@@ -388,5 +386,5 @@ end
 event.register("damage", onDamage)
 event.register("damageHandToHand", onDamage)
 event.register("uiObjectTooltip", addCritTooltip, {priority = 0})
-event.register("uiObjectTooltip", addHandToHandCritTooltip, {priority = 0})
+event.register("uiSkillTooltip", addHandToHandCritTooltip, {priority = 0})
 event.register("modConfigReady", registerModConfig)

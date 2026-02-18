@@ -141,6 +141,11 @@ local function isNonCreature(actorType)
   return actorType == tes3.actorType.player or actorType == tes3.actorType.npc
 end
 
+-- Forward declarations so getActorCritStats captures locals (not globals).
+local getCritStatsForWeapon
+local getCritStatsForCreature
+local getCritStatsForHandToHand
+
 local function getActorCritStats(mobile, weapon)
   if mobile.actorType == tes3.actorType.creature then return getCritStatsForCreature(mobile) end
 
@@ -149,7 +154,7 @@ local function getActorCritStats(mobile, weapon)
   return getCritStatsForHandToHand(mobile)
 end
 
-local function getCritStatsForWeapon(weapon, mobile)
+getCritStatsForWeapon = function(weapon, mobile)
   if mobile == nil then return 0, 1.0 end
   if weapon == nil then return 0, 1.0 end
 
@@ -179,7 +184,7 @@ local function getCritStatsForWeapon(weapon, mobile)
 end
 
 -- Linearly interpolate min/max crit chance by creature level (low -> high), then apply luck scaling.
-local function getCritStatsForCreature(mobile)
+getCritStatsForCreature = function(mobile)
   if mobile == nil then return 0, 1.0 end
 
   local luck = mobile.attributes and mobile.attributes[tes3.attribute.luck + 1]
@@ -205,11 +210,12 @@ local function getCritStatsForCreature(mobile)
   return critChance, damageMultiplier
 end
 
-local function getCritStatsForHandToHand(mobile)
+getCritStatsForHandToHand = function(mobile)
   if mobile == nil then return 0, 1.0 end
 
   local actorType = mobile.actorType
   if not isNonCreature(actorType) then return 0, 1.0 end
+  if tes3.skill == nil or tes3.skill.handToHand == nil then return 0, 1.0 end
 
   local handToHandSkill = mobile.skills and mobile.skills[tes3.skill.handToHand + 1]
   if handToHandSkill == nil then return 0, 1.0 end
@@ -370,10 +376,11 @@ if isTest then
     CritMultiplierByWeaponTypeAndTier = CritMultiplierByWeaponTypeAndTier,
     config = config,
     getCritChanceFromLuck = getCritChanceFromLuck,
+    getActorCritStats = getActorCritStats,
     getCritStatsForWeapon = getCritStatsForWeapon,
     getCritStatsForCreature = getCritStatsForCreature,
+    getCritStatsForHandToHand = getCritStatsForHandToHand,
     mathRound = mathRound,
-    addCritTooltip = addCritTooltip,
     onDamage = onDamage,
   }
 end
